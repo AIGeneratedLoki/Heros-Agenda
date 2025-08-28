@@ -1,0 +1,1467 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hero's Agenda</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.2/dist/confetti.browser.min.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #000000;
+            color: #f3f4f6; /* Tailwind gray-100 for readability */
+            position: relative;
+            min-height: 100vh;
+            font-size: 17px; /* Increased base font size */
+        }
+        /* Background Image Overlay */
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-image: url('https://i.imgur.com/qLIR4rJ.png');
+            background-size: cover;
+            background-position: center;
+            background-attachment: fixed;
+            opacity: 0.75; /* Increased opacity for a brighter background */
+            z-index: -1;
+        }
+        .font-rpg-title {
+            font-family: 'Cinzel', serif;
+        }
+        .hud-bar {
+            background-color: rgba(31, 41, 55, 0.8); /* gray-800 with transparency */
+            border-radius: 9999px;
+            overflow: hidden;
+            border: 2px solid #4b5563; /* gray-600 */
+            box-shadow: 0 0 10px rgba(0,0,0,0.5);
+            backdrop-filter: blur(4px);
+        }
+        .hud-bar-fill {
+            height: 100%;
+            border-radius: 9999px;
+            transition: width 0.5s ease-in-out;
+            text-align: center;
+            color: white;
+            font-weight: bold;
+        }
+        .hp-fill {
+            background: linear-gradient(90deg, #ef4444, #b91c1c); /* red-500 to red-700 */
+        }
+        .xp-fill {
+            background: linear-gradient(90deg, #3b82f6, #1d4ed8); /* blue-500 to blue-700 */
+        }
+        .task-card {
+            background-color: rgba(31, 41, 55, 0.8); /* gray-800 with transparency */
+            backdrop-filter: blur(4px);
+            border-left: 5px solid #facc15; /* yellow-400 */
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+        .task-card.completed {
+            border-left: 5px solid #4ade80; /* green-400 */
+            opacity: 0.6;
+        }
+        .task-card.overdue {
+            border-left: 5px solid #ef4444; /* red-500 */
+            box-shadow: 0 0 15px #ef4444;
+        }
+        .complete-btn {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            border: 2px solid #facc15; /* yellow-400 */
+            background-color: transparent;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+        .complete-btn.completed {
+            background-color: #4ade80; /* green-400 */
+            border-color: #4ade80;
+            box-shadow: 0 0 15px #4ade80;
+        }
+        .complete-btn.completed svg {
+            stroke: #111827; /* gray-900 */
+        }
+        .modal-backdrop {
+            background-color: rgba(0,0,0,0.7);
+            backdrop-filter: blur(5px);
+        }
+        .modal-content {
+            background-color: #111827; /* gray-900 */
+            border: 2px solid #4b5563; /* gray-600 */
+        }
+        .reward-card {
+            background: linear-gradient(145deg, #4b5563, #1f2937);
+            border: 2px solid #facc15; /* yellow-400 */
+            box-shadow: 0 0 20px #facc15;
+        }
+        .sub-task-container {
+            background-color: rgba(17, 24, 39, 0.5); /* gray-900 with transparency */
+            border: 1px solid #4b5563; /* gray-600 */
+            border-radius: 0.5rem;
+            padding: 0.75rem;
+        }
+        .sub-task-item {
+            cursor: pointer;
+        }
+        .sub-task-item.completed {
+            text-decoration: line-through;
+            color: #9ca3af; /* gray-400 */
+        }
+        .reward-image-container {
+            width: 192px; /* Increased size */
+            height: 192px; /* Increased size */
+            margin-left: auto;
+            margin-right: auto;
+            margin-bottom: 1rem;
+            background-color: #1f2937; /* gray-800 */
+            border-radius: 0.5rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 2px solid #facc15; /* yellow-400 */
+        }
+        .reward-image-container img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain; /* Use contain to avoid stretching */
+        }
+        #damage-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(255, 0, 0, 0.5);
+            opacity: 0;
+            pointer-events: none;
+            z-index: 9999;
+        }
+        #damage-overlay.flash {
+            animation: damage-flash 0.8s ease-out;
+        }
+        @keyframes damage-flash {
+            0% { opacity: 0.5; }
+            100% { opacity: 0; }
+        }
+        .trophy-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+            gap: 1.5rem;
+        }
+        .trophy-item {
+            text-align: center;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+        .trophy-item:hover {
+            transform: scale(1.05);
+        }
+        .trophy-item img {
+            width: 160px;
+            height: 160px;
+            margin: 0 auto 0.5rem;
+            object-fit: contain;
+        }
+        #player-avatar {
+            background-color: #111827;
+        }
+        select, input[type="date"], input[type="time"] {
+            background-color: #374151;
+            border: 1px solid #4b5563;
+            color: white;
+            padding: 0.5rem;
+            border-radius: 0.5rem;
+        }
+        input[type="date"]::-webkit-calendar-picker-indicator,
+        input[type="time"]::-webkit-calendar-picker-indicator {
+            filter: invert(1);
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <div id="damage-overlay"></div>
+
+    <div id="app" class="max-w-xl mx-auto">
+
+        <!-- Header & HUD -->
+        <header class="text-center mb-8">
+            <h1 class="font-rpg-title text-5xl md:text-6xl text-yellow-400 tracking-wider">Hero's Agenda</h1>
+            <p class="text-lg text-gray-300">Conquer your chaos, one hunt at a time.</p>
+        </header>
+        
+        <div class="flex justify-center mb-4">
+             <img id="player-avatar" src="" alt="Player Avatar" class="w-32 h-32 rounded-full border-2 border-yellow-400">
+        </div>
+
+        <div class="flex justify-center gap-4 mb-8">
+            <button id="inventory-btn" class="bg-green-600 hover:bg-green-700 text-white font-bold py-3 px-6 rounded-lg shadow-lg transition-transform transform hover:scale-105">
+                Inventory
+            </button>
+        </div>
+
+        <div class="mb-8">
+            <div id="hud" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <!-- HP Bar -->
+                <div>
+                    <div class="flex justify-between items-center mb-1 px-2">
+                        <span class="font-bold text-lg">HP</span>
+                    </div>
+                    <div class="hud-bar">
+                        <div id="hp-bar" class="hud-bar-fill hp-fill" style="width: 100%;">
+                            <span id="hp-text">100/100</span>
+                        </div>
+                    </div>
+                    <p id="hp-reset-timer" class="text-xs text-gray-400 mt-1 text-center"></p>
+                </div>
+                <!-- XP Bar -->
+                <div>
+                     <div class="flex justify-between items-center mb-1 px-2">
+                        <span class="font-bold text-lg">XP</span>
+                        <span id="player-level" class="font-bold text-lg">Lvl. 1 Hunter</span>
+                    </div>
+                    <div class="hud-bar">
+                        <div id="xp-bar" class="hud-bar-fill xp-fill" style="width: 0%;">
+                            <span id="xp-text">0/100</span>
+                        </div>
+                    </div>
+                    <p id="xp-to-next" class="text-xs text-gray-400 mt-1 text-center"></p>
+                </div>
+            </div>
+            <p id="gold-display" class="text-center text-yellow-400 mt-4 font-bold text-lg"></p>
+        </div>
+        
+        <!-- Action Buttons -->
+        <div class="flex justify-center gap-4 mb-8">
+            <button id="open-add-hunt-page-btn" class="bg-yellow-500 hover:bg-yellow-600 text-black font-bold py-3 px-6 rounded-lg shadow-lg transition-transform transform hover:scale-105">
+                Accept a New Hunt
+            </button>
+        </div>
+
+
+        <!-- Task Sections -->
+        <main class="grid grid-cols-1 gap-8">
+            <!-- Daily Hunts -->
+            <section id="daily-quests-section">
+                <h2 class="font-rpg-title text-3xl text-yellow-400 mb-4 flex items-center gap-3">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l1 4h6l-4 3 1 4-5-3-5 3 1-4-4-3h6z"></path><path d="M12 2l1 4h6l-4 3 1 4-5-3-5 3 1-4-4-3h6z"></path></svg>
+                    Daily Hunts
+                    <span id="daily-reset-timer" class="text-sm text-gray-400 ml-auto font-sans"></span>
+                </h2>
+                <div id="daily-tasks-container" class="space-y-4">
+                    <p class="text-gray-400 text-center py-8">The hunt board is clear. Accept a new hunt!</p>
+                </div>
+            </section>
+
+            <!-- Legendary Bounties -->
+            <section id="one-time-bounties-section">
+                <h2 class="font-rpg-title text-3xl text-yellow-400 mb-4 flex items-center gap-3">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15.75 8.25L12 12l-3.75-3.75M12 2a10 10 0 100 20 10 10 0 000-20z"></path></svg>
+                    Legendary Bounties
+                </h2>
+                <div id="one-time-tasks-container" class="space-y-4">
+                     <p class="text-gray-400 text-center py-8">No legendary beasts to hunt. Find one!</p>
+                </div>
+            </section>
+        </main>
+        
+        <!-- Day Management Section -->
+        <div class="text-center mt-12 border-t-2 border-dashed border-gray-700 pt-8">
+             <div class="flex justify-center gap-4">
+                <button id="reset-day-btn" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-6 rounded-lg text-lg shadow-lg transition-transform transform hover:scale-105">
+                    Take a Long Rest
+                </button>
+                <button id="guide-btn" class="bg-purple-600 hover:bg-purple-700 text-white font-bold py-3 px-6 rounded-lg text-lg shadow-lg transition-transform transform hover:scale-105">
+                    Guide
+                </button>
+            </div>
+            <p class="text-xs text-gray-400 mt-2">This ends the current day. All Daily Hunts will reset. Completed Legendary Bounties will be removed from the board. You will take 5 HP damage for every hunt (both Daily and Legendary) left unfinished.</p>
+        </div>
+
+        <!-- Reset Game Section -->
+        <div class="text-center mt-12 border-t-2 border-dashed border-gray-700 pt-8">
+            <button id="open-reset-modal-btn" class="bg-red-800 hover:bg-red-900 text-white font-bold py-3 px-6 rounded-lg text-lg shadow-lg transition-transform transform hover:scale-105">
+                Reset Game
+            </button>
+            <p class="text-xs text-gray-400 mt-2">This will permanently delete all your progress.</p>
+        </div>
+
+    </div>
+
+    <!-- Add Hunt Page -->
+    <div id="add-hunt-page" class="hidden max-w-xl mx-auto">
+        <header class="text-center mb-8">
+            <h1 class="font-rpg-title text-5xl md:text-6xl text-yellow-400 tracking-wider">Accept a Hunt</h1>
+        </header>
+        <div class="space-y-6 bg-gray-900/80 p-6 rounded-lg border border-gray-700">
+            <div>
+                <label for="category-select" class="block mb-2 text-lg font-medium text-gray-300">Category</label>
+                <select id="category-select" class="w-full p-3 rounded-lg text-white">
+                    <option>Select a category...</option>
+                </select>
+            </div>
+            <div>
+                <label for="task-select" class="block mb-2 text-lg font-medium text-gray-300">Hunt</label>
+                <select id="task-select" class="w-full p-3 rounded-lg text-white" disabled>
+                    <option>Select a category first...</option>
+                </select>
+            </div>
+            <div id="add-task-buttons" class="hidden justify-around pt-4">
+                <button id="add-daily-btn" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-6 rounded-lg">Add as Daily</button>
+                <button id="add-one-time-btn" class="bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-6 rounded-lg">Add as Legendary</button>
+            </div>
+        </div>
+        <div class="text-center mt-8">
+            <button id="back-to-main-from-add-btn" class="bg-gray-700 hover:bg-gray-600 text-white font-bold py-3 px-8 rounded-lg shadow-lg">
+                Back to Hunts
+            </button>
+        </div>
+    </div>
+    
+    <!-- Inventory Page -->
+    <div id="inventory-page" class="hidden max-w-3xl mx-auto p-4 md:p-8">
+        <header class="text-center mb-8">
+            <h1 class="font-rpg-title text-5xl md:text-6xl text-yellow-400 tracking-wider">Inventory</h1>
+        </header>
+        <div class="bg-gray-900/80 p-6 rounded-lg border border-gray-700 mb-8">
+            <div class="flex justify-between items-center mb-4">
+                <span class="text-xl">Gold: <span id="inventory-gold" class="font-bold text-yellow-400">0</span></span>
+                <span class="text-xl">Health Potions: <span id="inventory-potions" class="font-bold text-green-400">0</span></span>
+            </div>
+            <div class="flex gap-4">
+                <button id="buy-potion-btn" class="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-3 px-6 rounded-lg shadow-lg disabled:opacity-50 disabled:cursor-not-allowed">
+                    Buy Potion
+                </button>
+                <button id="show-all-trophies-btn" class="w-full bg-gray-600 hover:bg-gray-700 text-white font-bold py-3 px-6 rounded-lg shadow-lg">
+                    Show All Trophies (Test)
+                </button>
+            </div>
+        </div>
+        <div>
+            <h2 class="font-rpg-title text-2xl text-yellow-400 mb-4">Trophies</h2>
+            <div id="trophy-grid" class="trophy-grid">
+                <!-- Trophies will be populated by JS -->
+            </div>
+        </div>
+         <div class="text-center mt-8">
+            <button id="back-to-main-from-inventory-btn" class="bg-gray-700 hover:bg-gray-600 text-white font-bold py-3 px-8 rounded-lg shadow-lg">
+                Back to Hunts
+            </button>
+        </div>
+    </div>
+
+    <!-- Guide Page -->
+    <div id="guide-page" class="hidden fixed inset-0 z-40 flex flex-col items-center justify-center">
+        <img src="https://i.imgur.com/fn4pYI4.png" alt="Welcome Scroll" class="absolute top-0 left-0 w-full h-full object-contain -z-10">
+        <div class="absolute bottom-8">
+            <button id="back-to-main-from-guide-btn" class="font-rpg-title bg-yellow-500 hover:bg-yellow-600 text-black font-bold py-2 px-6 rounded-lg shadow-lg text-lg transition-transform transform hover:scale-105 border-4 border-black">
+                Begin the Hunt
+            </button>
+        </div>
+    </div>
+
+    <!-- Due Date Modal -->
+    <div id="due-date-modal" class="fixed inset-0 z-50 items-center justify-center p-4 hidden modal-backdrop">
+        <div class="modal-content w-full max-w-sm p-8 rounded-lg shadow-2xl text-center">
+            <h3 class="font-rpg-title text-3xl text-yellow-400 mb-4">Set Bounty Deadline</h3>
+            <div class="space-y-4">
+                <input type="date" id="due-date-input" class="w-full">
+                <input type="time" id="due-time-input" class="w-full">
+            </div>
+            <div class="flex justify-around mt-6">
+                <button id="set-bounty-btn" class="bg-red-700 hover:bg-red-800 text-white font-bold py-2 px-8 rounded-lg">Set Bounty</button>
+                <button id="cancel-due-date-btn" class="bg-gray-600 hover:bg-gray-700 text-white font-bold py-2 px-8 rounded-lg">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Level Up / Reward Modal -->
+    <div id="reward-modal" class="fixed inset-0 z-50 items-center justify-center p-4 hidden modal-backdrop">
+        <div class="modal-content w-full max-w-md p-8 rounded-lg shadow-2xl text-center reward-card">
+            <h3 class="font-rpg-title text-5xl text-yellow-300 mb-2">LEVEL UP!</h3>
+            <p id="level-up-message" class="text-xl text-white mb-6"></p>
+            <div id="reward-image-container" class="reward-image-container"></div>
+            <p class="text-gray-300 mb-2">Trophy Acquired:</p>
+            <div id="reward-item" class="text-2xl font-bold text-yellow-300"></div>
+            <button id="close-reward-modal" class="mt-8 bg-yellow-500 hover:bg-yellow-600 text-black font-bold py-2 px-8 rounded-lg">Awesome!</button>
+        </div>
+    </div>
+    
+    <!-- Delete Confirmation Modal -->
+    <div id="delete-confirm-modal" class="fixed inset-0 z-50 items-center justify-center p-4 hidden modal-backdrop">
+        <div class="modal-content w-full max-w-sm p-8 rounded-lg shadow-2xl text-center">
+            <h3 class="font-rpg-title text-3xl text-red-500 mb-4">Abandon Hunt?</h3>
+            <p id="delete-confirm-text" class="text-white mb-6">Are you sure? This cannot be undone.</p>
+            <div class="flex justify-around">
+                <button id="confirm-delete-btn" class="bg-red-700 hover:bg-red-800 text-white font-bold py-2 px-8 rounded-lg">Yes, Abandon</button>
+                <button id="cancel-delete-btn" class="bg-gray-600 hover:bg-gray-700 text-white font-bold py-2 px-8 rounded-lg">No</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Daily Reset Damage Modal -->
+    <div id="damage-report-modal" class="fixed inset-0 z-50 items-center justify-center p-4 hidden modal-backdrop">
+        <div class="modal-content w-full max-w-sm p-8 rounded-lg shadow-2xl text-center">
+            <h3 class="font-rpg-title text-3xl text-yellow-400 mb-4">Daily Report</h3>
+            <p id="damage-report-text" class="text-white mb-6"></p>
+            <button id="close-damage-report-btn" class="bg-yellow-500 hover:bg-yellow-600 text-black font-bold py-2 px-8 rounded-lg">Continue</button>
+        </div>
+    </div>
+    
+    <!-- Trophy View Modal -->
+    <div id="trophy-view-modal" class="fixed inset-0 z-50 items-center justify-center p-4 hidden modal-backdrop">
+        <div class="modal-content w-full max-w-2xl p-8 rounded-lg shadow-2xl text-center overflow-y-auto max-h-[90vh]">
+            <div id="trophy-view-image" class="w-64 h-64 mx-auto mb-4 bg-gray-800 rounded-lg flex items-center justify-center"></div>
+            <h3 id="trophy-view-name" class="font-rpg-title text-4xl text-yellow-400 mb-4"></h3>
+            <p id="trophy-view-lore" class="text-gray-300 mb-6 text-lg"></p>
+            <button id="close-trophy-view-btn" class="bg-yellow-500 hover:bg-yellow-600 text-black font-bold py-2 px-8 rounded-lg">Back to Inventory</button>
+        </div>
+    </div>
+
+    <!-- Reset Confirmation Modals -->
+    <div id="reset-confirm-modal-1" class="fixed inset-0 z-50 items-center justify-center p-4 hidden modal-backdrop">
+        <div class="modal-content w-full max-w-sm p-8 rounded-lg shadow-2xl text-center">
+            <h3 class="font-rpg-title text-3xl text-red-500 mb-4">Are you sure?</h3>
+            <p class="text-white mb-6">This will reset all progress.</p>
+            <div class="flex justify-around">
+                <button id="confirm-reset-1-btn" class="bg-red-700 hover:bg-red-800 text-white font-bold py-2 px-8 rounded-lg">YES</button>
+                <button id="cancel-reset-1-btn" class="bg-gray-600 hover:bg-gray-700 text-white font-bold py-2 px-8 rounded-lg">No</button>
+            </div>
+        </div>
+    </div>
+    <div id="reset-confirm-modal-2" class="fixed inset-0 z-50 items-center justify-center p-4 hidden modal-backdrop">
+        <div class="modal-content w-full max-w-sm p-8 rounded-lg shadow-2xl text-center">
+            <h3 class="font-rpg-title text-3xl text-red-500 mb-4">Are you really sure?</h3>
+            <p class="text-white mb-6">There is no going back.</p>
+            <div class="flex justify-around">
+                <button id="confirm-reset-2-btn" class="bg-red-700 hover:bg-red-800 text-white font-bold py-2 px-8 rounded-lg">Yes, I'm Really Sure</button>
+                <button id="cancel-reset-2-btn" class="bg-gray-600 hover:bg-gray-700 text-white font-bold py-2 px-8 rounded-lg">No</button>
+            </div>
+        </div>
+    </div>
+
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // --- CONSTANTS ---
+            const COMPLETION_BONUS_XP = 10;
+            const DELETE_GRACE_PERIOD = 30 * 60 * 1000; // 30 minutes in milliseconds
+            const PLAYER_TITLES = [
+                "Apprentice Hunter", "Beast Tracker", "Fang Scout", "Claw Squire", 
+                "Monster Warden", "Beast Slayer", "Fangblade Adept", "Alpha Stalker",
+                "Nightfang Pursuer", "Elite Beastkiller", "Wyvern Chaser", "Dreadfang Hunter",
+                "Alpha Breaker", "Savage Fanglord", "Demonhide Reaper", "Elder Beast Bane",
+                "Wyrm Crusher", "Champion of the Wilds", "Grand Monster Slayer", "Master of the Hunt"
+            ];
+
+            // --- DOM ELEMENTS ---
+            const mainAppContainer = document.getElementById('app');
+
+            const hud = {
+                hpBar: document.getElementById('hp-bar'),
+                hpText: document.getElementById('hp-text'),
+                xpBar: document.getElementById('xp-bar'),
+                xpText: document.getElementById('xp-text'),
+                playerLevel: document.getElementById('player-level'),
+                xpToNext: document.getElementById('xp-to-next'),
+                hpResetTimer: document.getElementById('hp-reset-timer'),
+                goldDisplay: document.getElementById('gold-display'),
+                dailyResetTimer: document.getElementById('daily-reset-timer'),
+                playerAvatar: document.getElementById('player-avatar'),
+            };
+
+            const taskContainers = {
+                daily: document.getElementById('daily-tasks-container'),
+                oneTime: document.getElementById('one-time-tasks-container'),
+            };
+            
+            const openAddHuntPageBtn = document.getElementById('open-add-hunt-page-btn');
+            const resetDayBtn = document.getElementById('reset-day-btn');
+            const inventoryBtn = document.getElementById('inventory-btn');
+            const showAllTrophiesBtn = document.getElementById('show-all-trophies-btn');
+            const guideBtn = document.getElementById('guide-btn');
+
+            const rewardModal = document.getElementById('reward-modal');
+            const deleteConfirmModal = document.getElementById('delete-confirm-modal');
+            const confirmDeleteBtn = document.getElementById('confirm-delete-btn');
+            const cancelDeleteBtn = document.getElementById('cancel-delete-btn');
+            const deleteConfirmText = document.getElementById('delete-confirm-text');
+            const damageOverlay = document.getElementById('damage-overlay');
+            const damageReportModal = document.getElementById('damage-report-modal');
+            const damageReportText = document.getElementById('damage-report-text');
+            const closeDamageReportBtn = document.getElementById('close-damage-report-btn');
+            const trophyViewModal = document.getElementById('trophy-view-modal');
+            const trophyViewImage = document.getElementById('trophy-view-image');
+            const trophyViewName = document.getElementById('trophy-view-name');
+            const trophyViewLore = document.getElementById('trophy-view-lore');
+            const closeTrophyViewBtn = document.getElementById('close-trophy-view-btn');
+
+            // Reset Modals
+            const openResetModalBtn = document.getElementById('open-reset-modal-btn');
+            const resetConfirmModal1 = document.getElementById('reset-confirm-modal-1');
+            const confirmReset1Btn = document.getElementById('confirm-reset-1-btn');
+            const cancelReset1Btn = document.getElementById('cancel-reset-1-btn');
+            const resetConfirmModal2 = document.getElementById('reset-confirm-modal-2');
+            const confirmReset2Btn = document.getElementById('confirm-reset-2-btn');
+            const cancelReset2Btn = document.getElementById('cancel-reset-2-btn');
+
+            // Due Date Modal
+            const dueDateModal = document.getElementById('due-date-modal');
+            const dueDateInput = document.getElementById('due-date-input');
+            const dueTimeInput = document.getElementById('due-time-input');
+            const setBountyBtn = document.getElementById('set-bounty-btn');
+            const cancelDueDateBtn = document.getElementById('cancel-due-date-btn');
+
+
+            // --- PAGE ELEMENTS ---
+            const mainPage = document.getElementById('app');
+            const inventoryPage = document.getElementById('inventory-page');
+            const addHuntPage = document.getElementById('add-hunt-page');
+            const guidePage = document.getElementById('guide-page');
+            
+            const backToMainFromInventoryBtn = document.getElementById('back-to-main-from-inventory-btn');
+            const backToMainFromAddBtn = document.getElementById('back-to-main-from-add-btn');
+            const backToMainFromGuideBtn = document.getElementById('back-to-main-from-guide-btn');
+            const inventoryGold = document.getElementById('inventory-gold');
+            const inventoryPotions = document.getElementById('inventory-potions');
+            const buyPotionBtn = document.getElementById('buy-potion-btn');
+            const trophyGrid = document.getElementById('trophy-grid');
+
+            // Add Hunt Page Elements
+            const categorySelect = document.getElementById('category-select');
+            const taskSelect = document.getElementById('task-select');
+            const addTaskButtons = document.getElementById('add-task-buttons');
+            const addDailyBtn = document.getElementById('add-daily-btn');
+            const addOneTimeBtn = document.getElementById('add-one-time-btn');
+
+
+            // --- GAME STATE ---
+            let state = {};
+            let countdownInterval;
+            let dailyResetInterval;
+            let overdueCheckInterval;
+
+            // --- PLAYER AVATAR URLS ---
+            const playerAvatarUrls = [
+                'https://i.imgur.com/j7XvjB5.png', // Level 1
+                'https://i.imgur.com/TQBKCyg.png', // Level 2
+                'https://i.imgur.com/pOjo5hs.png', // Level 3
+                'https://i.imgur.com/ZXKInc1.png', // Level 4
+                'https://i.imgur.com/19z7gcD.png', // Level 5
+                'https://i.imgur.com/ipG440u.png', // Level 6
+                'https://i.imgur.com/BtnwvdL.png', // Level 7
+                'https://i.imgur.com/GDl21uM.png', // Level 8
+                'https://i.imgur.com/AO9q4Dv.png', // Level 9
+                'https://i.imgur.com/TQbmqBk.png', // Level 10
+                'https://i.imgur.com/xCQqmgs.png', // Level 11
+                'https://i.imgur.com/HOIkG4P.png', // Level 12
+                'https://i.imgur.com/jDngmVR.png', // Level 13
+                'https://i.imgur.com/kIjjMSj.png', // Level 14
+                'https://i.imgur.com/RsfQkzL.png', // Level 15
+                'https://i.imgur.com/kFb4nBT.png', // Level 16
+                'https://i.imgur.com/lAxTfJ9.png', // Level 17
+                'https://i.imgur.com/mHdwKqS.png', // Level 18
+                'https://i.imgur.com/DcTNjRU.png', // Level 19
+                'https://i.imgur.com/Ku1UkEG.png', // Level 20
+            ];
+
+
+            // --- STRUCTURED TASK LIST ---
+            const structuredTasks = {
+                "Routines": [
+                    { title: "Waking Up", subTasks: [{ name: "Turn off your alarm without snoozing.", time: 0.17 }, { name: "Sit up in bed and place your feet on the floor.", time: 1 }, { name: "Stand up, stretch your arms and back.", time: 1 }], totalTime: 2.17 },
+                    { title: "Making the Bed", subTasks: [{ name: "Clear pillows and any extra items off the bed.", time: 0.5 }, { name: "Straighten the top sheet.", time: 1 }, { name: "Pull up the comforter or duvet and smooth it out.", time: 1 }, { name: "Place the pillows back at the head of the bed.", time: 0.5 }], totalTime: 3 },
+                    { title: "Showering", subTasks: [{ name: "Get undressed and turn on the water to the right temperature.", time: 2 }, { name: "Wash your body and hair.", time: 8 }, { name: "Rinse completely.", time: 2 }, { name: "Turn off the water, step out, and towel dry.", time: 3 }, { name: "Apply any products like lotion or deodorant.", time: 2 }], totalTime: 17 },
+                    { title: "Brushing Teeth and Flossing", subTasks: [{ name: "Gather your toothbrush, toothpaste, and floss.", time: 0.5 }, { name: "Floss between all your teeth.", time: 2 }, { name: "Brush your teeth for the recommended time.", time: 2 }, { name: "Rinse your mouth and clean your brush.", time: 0.5 }], totalTime: 5 },
+                    { title: "Getting Dressed", subTasks: [{ name: "Choose your outfit for the day.", time: 3 }, { name: "Put on all clothing items (underwear, shirt, pants, etc.).", time: 2 }, { name: "Put on socks, shoes, and any accessories (watch, belt, etc.).", time: 1 }], totalTime: 6 },
+                    { title: "Eating Breakfast", subTasks: [{ name: "Decide what to eat and get the ingredients.", time: 2 }, { name: "Prepare the meal.", time: 3 }, { name: "Sit down and eat at a relaxed pace.", time: 12 }, { name: "Put your dishes in the sink or dishwasher.", time: 1 }], totalTime: 18 },
+                    { title: "Preparing for the Next Day", subTasks: [{ name: "Choose and lay out your clothes for tomorrow.", time: 5 }, { name: "Pack your work, school, or gym bag.", time: 7 }, { name: "Prepare and pack your lunch and any snacks.", time: 12 }, { name: "Briefly look at your calendar or to-do list.", time: 2 }], totalTime: 26 },
+                    { title: "Winding Down for Sleep", subTasks: [{ name: "Change into your pajamas.", time: 2 }, { name: "Complete your evening hygiene.", time: 5 }, { name: "Put away any clutter from your day.", time: 5 }, { name: "Do a quiet, screen-free activity.", time: 18 }, { name: "Turn off the lights and get into bed.", time: 1 }], totalTime: 31 }
+                ],
+                "Household": [
+                    { title: "Washing and Drying Laundry", subTasks: [{ name: "Gather and bring laundry to the machine.", time: 7 }, { name: "Sort clothes into separate loads.", time: 5 }, { name: "Load the washer and add detergent.", time: 2 }, { name: "Transfer clothes to the dryer.", time: 3 }, { name: "Clean the lint trap and start the dryer.", time: 1 }], totalTime: 18 },
+                    { title: "Folding and Putting Away Clothes", subTasks: [{ name: "Take dry clothes out.", time: 2 }, { name: "Fold all items.", time: 13 }, { name: "Hang clothes in the closet.", time: 3 }, { name: "Put folded clothes into drawers.", time: 5 }], totalTime: 23 },
+                    { title: "Washing Dishes", subTasks: [{ name: "Scrape leftover food off dishes.", time: 2 }, { name: "Fill the sink with hot, soapy water.", time: 1 }, { name: "Wash all the dishes.", time: 12 }, { name: "Rinse each item.", time: 3 }, { name: "Place items in a drying rack.", time: 2 }], totalTime: 20 },
+                    { title: "Tidying Up a Room", subTasks: [{ name: "Collect everything that doesn't belong.", time: 5 }, { name: "Throw away any obvious trash.", time: 2 }, { name: "Straighten items that belong in the room.", time: 5 }, { name: "Wipe down main surfaces.", time: 3 }], totalTime: 15 },
+                    { title: "Vacuuming or Sweeping", subTasks: [{ name: "Pick up clutter off the floor.", time: 2 }, { name: "Get the vacuum or broom.", time: 1 }, { name: "Vacuum or sweep the entire floor.", time: 7 }, { name: "Put the vacuum or broom away.", time: 1 }], totalTime: 11 },
+                    { title: "Taking Out the Trash and Recycling", subTasks: [{ name: "Gather full bags from each bin.", time: 3 }, { name: "Take bags to the main outdoor bin.", time: 2 }, { name: "Replace the liners in each bin.", time: 3 }, { name: "Take main bins to the curb.", time: 2 }], totalTime: 10 },
+                    { title: "Grocery Shopping", subTasks: [{ name: "Make a shopping list.", time: 10 }, { name: "Travel to the store.", time: 10 }, { name: "Walk through the aisles getting items.", time: 30 }, { name: "Wait in checkout line and pay.", time: 8 }, { name: "Travel home.", time: 10 }, { name: "Unload and put away all groceries.", time: 12 }], totalTime: 80 },
+                    { title: "Cooking a Simple Meal", subTasks: [{ name: "Gather all ingredients and tools.", time: 5 }, { name: "Wash and prepare the ingredients.", time: 12 }, { name: "Actively cook the meal.", time: 18 }, { name: "Plate the food for serving.", time: 3 }, { name: "Do a quick clean-up.", time: 7 }], totalTime: 45 },
+                    { title: "Sorting Mail", subTasks: [{ name: "Bring mail inside and find a clear surface.", time: 1 }, { name: "Create three piles: Junk, Action, Keep.", time: 2 }, { name: "Immediately recycle the Junk pile.", time: 1 }, { name: "Open and decide on the Action pile.", time: 5 }, { name: "Put the Keep pile where it belongs.", time: 1 }], totalTime: 10 }
+                ],
+                "Work and Education": [
+                    { title: "Checking and Responding to Emails", subTasks: [{ name: "Open email and silence notifications.", time: 1 }, { name: "Scan, delete, and archive.", time: 8 }, { name: "Reply to urgent/quick emails.", time: 8 }, { name: "Flag emails that need a longer response.", time: 3 }, { name: "Close your email tab or app.", time: 1 }], totalTime: 21 },
+                    { title: "Attending a 1-Hour Meeting or Class", subTasks: [{ name: "Review agenda and prepare notes.", time: 8 }, { name: "Arrive or log in early, listen, and participate.", time: 60 }, { name: "Review notes and highlight action items.", time: 5 }, { name: "Add new tasks to your to-do list.", time: 5 }], totalTime: 78 },
+                    { title: "Prioritizing Daily Tasks", subTasks: [{ name: "List everything you need to do today.", time: 5 }, { name: "Identify your Top 3 'Must-Do' tasks.", time: 3 }, { name: "Number the Top 3 tasks.", time: 1 }, { name: "Note smaller tasks for extra time.", time: 2 }], totalTime: 11 },
+                    { title: "Completing a Medium Assignment", subTasks: [{ name: "Read instructions and gather materials.", time: 10 }, { name: "Work with focused effort.", time: 25 }, { name: "Take a mandatory short break.", time: 5 }, { name: "Return for another focused session.", time: 25 }, { name: "Do a final review and edit.", time: 15 }, { name: "Save and submit the final version.", time: 5 }], totalTime: 85 },
+                    { title: "Organizing Files (Digital)", subTasks: [{ name: "Drag loose files into general folders.", time: 8 }, { name: "Create new, specific folders if needed.", time: 3 }, { name: "Empty the computer's trash bin.", time: 1 }], totalTime: 12 },
+                    { title: "Organizing Files (Physical)", subTasks: [{ name: "Sort the pile into Action, File, and Recycle.", time: 5 }, { name: "Immediately recycle the junk pile.", time: 1 }, { name: "Complete or tray the 'Action' items.", time: 5 }, { name: "Place the 'File' items into a folder.", time: 5 }], totalTime: 16 },
+                    { title: "Meeting a Deadline", subTasks: [{ name: "Do a final proofread or quality check.", time: 18 }, { name: "Format the file for submission.", time: 5 }, { name: "Write the submission email or form.", time: 5 }, { name: "Attach the file and send.", time: 2 }, { name: "Save confirmation for your records.", time: 1 }], totalTime: 31 },
+                    { title: "Studying or Professional Reading", subTasks: [{ name: "Prepare your space and materials.", time: 3 }, { name: "Read and take notes with focused attention.", time: 25 }, { name: "Take a short break away from your desk.", time: 5 }, { name: "Review notes and write a summary.", time: 8 }], totalTime: 41 }
+                ],
+                "Financial": [
+                    { title: "Paying Bills", subTasks: [{ name: "Gather all due bills.", time: 3 }, { name: "Log in to your online banking.", time: 1 }, { name: "Pay the first bill.", time: 2 }, { name: "Pay the remaining 2-3 bills.", time: 6 }, { name: "Note payments in your records.", time: 3 }], totalTime: 15 },
+                    { title: "Checking Bank Accounts", subTasks: [{ name: "Open your banking app or log in.", time: 1 }, { name: "Review your main checking account.", time: 2 }, { name: "Glance at your credit card account(s).", time: 2 }, { name: "Securely log out.", time: 0.5 }], totalTime: 5.5 },
+                    { title: "Following a Budget", subTasks: [{ name: "Open your budgeting app or spreadsheet.", time: 1 }, { name: "Categorize all transactions from the past week.", time: 12 }, { name: "Compare spending to budget limits.", time: 3 }, { name: "Note categories to watch closely.", time: 2 }], totalTime: 18 },
+                    { title: "Tracking Spending (App)", subTasks: [{ name: "Immediately after paying, open your app.", time: 0.17 }, { name: "Enter the amount and select the category.", time: 0.5 }], totalTime: 0.67 },
+                    { title: "Tracking Spending (Receipts)", subTasks: [{ name: "Place your receipt in a designated spot.", time: 0.17 }, { name: "Enter all receipts from the day.", time: 5 }], totalTime: 5.17 },
+                    { title: "Filing Important Paperwork", subTasks: [{ name: "Get your 'To File' pile.", time: 1 }, { name: "Quickly sort the pile into categories.", time: 3 }, { name: "Place papers into corresponding folders.", time: 8 }, { name: "Create and label a new folder if needed.", time: 2 }], totalTime: 14 },
+                    { title: "Scheduling an Appointment", subTasks: [{ name: "Find number and get calendar/card ready.", time: 2 }, { name: "Make the call and navigate menus.", time: 2 }, { name: "Speak with the scheduler to find a time.", time: 5 }, { name: "Immediately add the appointment to your calendar.", time: 2 }, { name: "Set at least one calendar reminder.", time: 1 }], totalTime: 12 },
+                    { title: "Attending an Appointment", subTasks: [{ name: "Gather what you need.", time: 5 }, { name: "Travel to the location.", time: 22 }, { name: "Park and check in.", time: 5 }, { name: "Wait time.", time: 15 }, { name: "The actual appointment.", time: 22 }, { name: "Checkout and pay.", time: 5 }, { name: "Travel back.", time: 22 }], totalTime: 96 }
+                ],
+                "Social": [
+                    { title: "Responding to Texts and Calls", subTasks: [{ name: "Set aside a time and open messaging apps.", time: 1 }, { name: "Skim messages to see what's urgent.", time: 3 }, { name: "Send quick replies to simple questions.", time: 5 }, { name: "Listen to voicemails and return urgent calls.", time: 8 }, { name: "Pin texts that need a long reply for later.", time: 1 }], totalTime: 18 },
+                    { title: "Catching Up with Friends and Family", subTasks: [{ name: "Think of 2-3 things to talk about.", time: 3 }, { name: "Find a quiet spot and get comfortable.", time: 2 }, { name: "Make the call and have a focused conversation.", time: 22 }, { name: "Mention when you'd like to talk again.", time: 1 }], totalTime: 28 },
+                    { title: "Making Social Plans", subTasks: [{ name: "Send the first text to ask.", time: 1 }, { name: "Suggest 1-2 specific days and times.", time: 2 }, { name: "Suggest a specific place.", time: 1 }, { name: "Add the confirmed plan to your calendar.", time: 2 }, { name: "Send a confirmation text the day of/before.", time: 1 }], totalTime: 7 },
+                    { title: "Participating in a Conversation", subTasks: [{ name: "Active Listening.", time: 10 }, { name: "Asking Questions.", time: 2 }, { name: "Sharing.", time: 2 }, { name: "Ending the Chat.", time: 0.5 }], totalTime: 14.5 },
+                    { title: "Remembering Important Dates", subTasks: [{ name: "Open your digital calendar.", time: 1 }, { name: "List important birthdays and anniversaries.", time: 10 }, { name: "Create repeating all-day events.", time: 10 }, { name: "Set two reminders for each person.", time: 5 }], totalTime: 26 }
+                ],
+                "Personal": [
+                    { title: "Taking Medication or Vitamins", subTasks: [{ name: "Go to where your medication is stored.", time: 0.5 }, { name: "Open bottles and get the correct dosage.", time: 1 }, { name: "Get a glass of water.", time: 0.5 }, { name: "Take the medication/vitamins.", time: 0.5 }, { name: "Put everything away securely.", time: 0.5 }], totalTime: 3 },
+                    { title: "Engaging in a Hobby", subTasks: [{ name: "Gather all your necessary supplies.", time: 3 }, { name: "Set a timer for a manageable amount of time.", time: 0.5 }, { name: "Enjoy your hobby until the timer goes off.", time: 20 }, { name: "Clean up your space and put supplies away.", time: 3 }], totalTime: 26.5 },
+                    { title: "Exercising", subTasks: [{ name: "Change into workout clothes and shoes.", time: 3 }, { name: "Fill up a water bottle.", time: 1 }, { name: "Do a 5-minute warm-up.", time: 5 }, { name: "Do the main workout.", time: 30 }, { name: "Do a 5-minute cool-down stretch.", time: 5 }], totalTime: 44 },
+                    { title: "Practicing Relaxation or Mindfulness", subTasks: [{ name: "Find a quiet place.", time: 1 }, { name: "Choose a session in an app.", time: 1 }, { name: "Put in headphones and press play.", time: 0.5 }, { name: "Follow the guided meditation.", time: 10 }, { name: "Take a moment of silence after.", time: 1 }], totalTime: 13.5 },
+                    { title: "Making a Low-Stakes Daily Decision", subTasks: [{ name: "State the decision you need to make.", time: 0.17 }, { name: "Give yourself only three realistic options.", time: 1 }, { name: "Immediately eliminate the worst option.", time: 0.5 }, { name: "Between the final two, just pick one.", time: 0.5 }, { name: "Accept the decision and move on.", time: 0.17 }], totalTime: 2.34 },
+                    { title: "Keeping Track of Personal Items", subTasks: [{ name: "Designate a permanent 'home' for items.", time: 2 }, { name: "Place items in their home upon arrival.", time: 0.25 }, { name: "Do a quick 'pat-down' check before leaving.", time: 0.17 }], totalTime: 2.42 },
+                    { title: "Reading for Pleasure", subTasks: [{ name: "Find your book and get comfortable.", time: 1 }, { name: "Put your phone on silent and out of reach.", time: 0.5 }, { name: "Set a timer for just 15 minutes.", time: 0.5 }, { name: "Read until the timer goes off.", time: 15 }, { name: "Put your bookmark in.", time: 0.5 }], totalTime: 17.5 },
+                    { title: "Journaling or Reflecting", subTasks: [{ name: "Get out your journal and a pen.", time: 1 }, { name: "Think of a simple prompt.", time: 0.5 }, { name: "Write freely for 5-10 minutes.", time: 8 }, { name: "Close the journal and put it away.", time: 0.5 }], totalTime: 10 }
+                ]
+            };
+            
+            const rewards = [
+                { name: "Greatsword of Valor", lore: "This colossal blade was once wielded by Sir Kaelen the Resolute, the first hero to face the **Gloomfang**. This beast was no creature of flesh and blood, but a manifestation of despair that paralyzed its victims with visions of their own failures. The sword, it is said, does not merely cut through flesh and bone, but through the very essence of doubt and procrastination. When Kaelen struck the final blow, he shattered the beast, but its essence scattered like smoke in the wind, destined to one day coalesce again.", imageUrl: "https://i.imgur.com/rPeevi8.png" },
+                { name: "Amulet of the Wyrm", lore: "After Kaelen's victory, the ancient Sky-Serpents sensed that a fragment of the Gloomfang's despair had survived, a lingering shadow that would seek to grow in the dark corners of the world. From a scale shed by their eldest, Aurumax, they forged this amulet. It does not glitter with power, but pulses with a faint, rhythmic light, a beacon attuned to the specific frequency of the Gloomfang's corrupting influence. As a new hunter, you have stumbled upon this amulet, and its light now tugs you toward your first great hunt.", imageUrl: "https://i.imgur.com/LswcSi7.png" },
+                { name: "Aegis of the Guardian", lore: "The amulet's light leads you to the crumbling ruins of the Sunstone Citadel, a fortress built to withstand any siege. Here, you find the Aegis, not in an armory, but in the master builder Elara's workshop. You learn that the Gloomfang's first act, as it began to reform, was to whisper seeds of doubt into the minds of the citadel's defenders, causing them to abandon their posts. Elara, whose will was the true foundation of the fortress, stood alone. This shield is imbued with her unwavering commitment, a necessary tool for the long and trying hunt ahead.", imageUrl: "https://i.imgur.com/8bGgbjL.png" },
+                { name: "Greaves of the Wind", lore: "The trail of the Gloomfang's shadow is long, stretching across vast lands and seemingly endless tasks. In a forgotten shrine, you discover the legacy of Lyra Swiftfoot, a legendary messenger who once carried a vital warning, outrunning the Gloomfang's creeping despair. Her secret was not just speed, but her philosophy: a hundred-mile trek is not one journey, but a thousand small steps. These greaves are enchanted with her spirit, allowing you to see the path ahead not as a daunting whole, but as a series of manageable strides.", imageUrl: "https://i.imgur.com/1wQnH0H.png" },
+                { name: "Gauntlets of the Beast", lore: "Your hunt leads you to a corrupted forest where even the wildlife has succumbed to the Gloomfang's influence. Here you face a Stoneback Gorilla, its strength amplified by unnatural rage and despair. To defeat it, you must rely not on brute force, but on sheer refusal to give up, just as the hunter Borin Stonehand did ages ago. Upon your victory, you craft these gauntlets from its petrified knuckles. They are a testament to your growing physical and mental fortitude, a sign that you can now face the tangible manifestations of the Gloomfang's power.", imageUrl: "https://i.imgur.com/7hJu7TU.png" },
+                { name: "Dragon-Eye Helm", lore: "The Gloomfang's essence is cunning. It learns from its pursuer. The trail ahead becomes a maze of illusions—distractions, false priorities, and tempting side-quests that lead to nowhere. To find the true path, you seek the wisdom of a reclusive Crystal Dragon. In its hoard, you find this helm. The gem set in its brow does not enhance your sight, but your focus. It filters out the chaos, allowing you to see through the Gloomfang's deceptions and perceive the single, correct thread to follow.", imageUrl: "https://i.imgur.com/RI72JQV.png" },
+                { name: "Cloak of the Unseen", lore: "As you draw closer, you feel the Gloomfang's aura trying to sap your will. It feeds on the fatigue and frustration of those who hunt it, growing stronger as its pursuers grow weaker. You seek out the silk of the Dusk Moth, a creature that flits through the world without causing a ripple. Woven into this cloak, the silk makes your presence less 'taxing' on your own spirit. The specter of fatigue finds it difficult to notice you, allowing you to press on with a vigor that defies the draining nature of your quest.", imageUrl: "https://i.imgur.com/nwjg5Eq.png" },
+                { name: "Ring of Fortitude", lore: "The hunt has taken its toll. You have faced physical beasts and mental traps, and the constant pressure wears on your soul. In a moment of near-surrender, you find this simple iron band in the ashes of an ancient forge. It was crafted to hold the essence of a mountain's endurance. As you slip it on, it grows warm, pushing back against the encroaching despair. The Ring offers no new power, but awakens the strength you already possessed, reminding you that your own resolve is the most potent weapon against the Gloomfang.", imageUrl: "https://i.imgur.com/C98B74y.png" },
+                { name: "Reaper's Scythe", lore: "You discover the Gloomfang's new strategy. It has fractured its essence into a thousand smaller anxieties, an overwhelming swarm of problems designed to paralyze you with their sheer number. You find this scythe not in an armory, but in an old, abandoned farmstead. It was once used to clear fields of impossibly fast-growing vines. Grasping it, you understand its purpose: it is a tool for turning an overwhelming field into manageable sections. You now have the wisdom to cut down the Gloomfang's legion of tasks, one by one.", imageUrl: "https://i.imgur.com/RoxS1pM.png" },
+                { name: "Tome of Ancient Lore", lore: "You have proven you can endure, focus, and fight. But to truly defeat the Gloomfang, you need to understand it. Your journey leads you to a hidden library containing the last writings of the Timekeepers, a monastic order destroyed by the Gloomfang's rise. They discovered that the beast's greatest power was its ability to warp one's perception of time, making minutes feel like hours and small tasks feel like eternal labors. This book contains their research, granting you the final strategic knowledge needed to face the beast on its own terms.", imageUrl: "https://i.imgur.com/zj6LAJK.png" },
+                { name: "Hunter-King's Crown", lore: "Armed with strength, focus, and knowledge, you confront the fully reformed Gloomfang at the heart of its chaotic domain. The final battle is not one of swords, but of will. You dismantle its illusions, endure its whispers of despair, and systematically conquer every overwhelming task it throws at you. Upon its final, true defeat, you forge this crown from the remnants of all the challenges you have overcome. It is the ultimate symbol of self-mastery, a declaration that you are no longer hunted by your own agenda, but are now its king.", imageUrl: "https://i.imgur.com/QKkmaqE.png" }
+            ];
+
+            // --- PRE-DEFINED MONSTER LIST ---
+            const monsterList = [
+                { name: 'Grimewing', flavorText: 'A foul beast that thrives in forgotten corners and feasts on discarded scraps.', imageUrl: 'https://i.imgur.com/jcifbic.png' },
+                { name: 'Dust Devil', flavorText: 'A swirling vortex of chaos that leaves a trail of grit and disorder in its wake.', imageUrl: 'https://i.imgur.com/XJXiAKQ.png' },
+                { name: 'Lint Tyrant', flavorText: 'A tiny despot that commands legions of fluff, clogging filters and defying capture.', imageUrl: 'https://i.imgur.com/vdVsDXI.png' },
+                { name: 'The Filth', flavorText: 'An amorphous blob that slowly consumes all that is clean and orderly.', imageUrl: 'https://i.imgur.com/VKpEjAu.png' },
+                { name: 'Molder', flavorText: 'A fungal horror that spreads decay and the scent of damp earth wherever it creeps.', imageUrl: 'https://i.imgur.com/9njw9CE.png' },
+                { name: 'Trash Titan', flavorText: 'A colossal giant formed from the refuse of a hundred households. Its stench is its primary weapon.', imageUrl: 'https://i.imgur.com/Owqo5xs.png' },
+                { name: 'Clutterfiend', flavorText: 'A mischievous demon that delights in creating piles of unnecessary objects.', imageUrl: 'https://i.imgur.com/ABghwSH.png' },
+                { name: 'Garbagon', flavorText: 'A dragon-like creature whose scales are made of compacted waste and whose breath is a foul miasma.', imageUrl: 'https://i.imgur.com/x3c6EuZ.png' },
+                { name: 'Stain Scourge', flavorText: 'A liquid entity that permanently marks any surface it touches, a living testament to spills of old.', imageUrl: 'https://i.imgur.com/Zc02Tdb.png' },
+                { name: 'Scum Lord', flavorText: "The ruler of the grimy depths, this creature commands the very essence of soap's mortal enemy.", imageUrl: 'https://i.imgur.com/aPZfckr.png' },
+                { name: 'The Unmade', flavorText: 'A spectral being that represents all the beds left unmade and chores undone.', imageUrl: 'https://i.imgur.com/5T87g5r.png' },
+                { name: 'Cobweb Horror', flavorText: 'A patient hunter that weaves sticky traps in the high, forgotten corners of the world.', imageUrl: 'https://i.imgur.com/UogmY9y.png' },
+                { name: 'Smudge Beast', flavorText: 'A greasy creature that leaves fingerprints and oily smears on every clean surface.', imageUrl: 'https://i.imgur.com/SbdE16x.png' },
+                { name: 'The Neglected', flavorText: 'A sorrowful spirit that drains the life from plants that are forgotten.', imageUrl: 'https://i.imgur.com/nZVLpLX.png' },
+                { name: 'Chaos Elemental', flavorText: 'A being of pure entropy, it exists only to turn order into disarray.', imageUrl: 'https://i.imgur.com/6p8pXtD.png' },
+                { name: 'Procrastination Drake', flavorText: 'A sleepy dragon that hoards unfinished tasks and guards them with fiery excuses.', imageUrl: 'https://i.imgur.com/iElWlsc.png' },
+                { name: 'Paperwork Golem', flavorText: 'An artificial creature constructed from endless forms and reports, impervious to all but the sharpest of wits.', imageUrl: 'https://i.imgur.com/F3ifP5U.png' },
+                { name: 'Email Imp', flavorText: 'A tiny, annoying pest that multiplies in your inbox, demanding constant attention.', imageUrl: 'https://i.imgur.com/2U43r3k.png' }
+            ];
+
+            // --- CORE FUNCTIONS ---
+
+            function renderHUD() {
+                const { player } = state;
+                const hpPercentage = (player.hp / player.maxHp) * 100;
+                const xpPercentage = (player.xp / player.xpToNextLevel) * 100;
+
+                hud.hpBar.style.width = `${hpPercentage}%`;
+                hud.hpText.textContent = `${player.hp}/${player.maxHp}`;
+                hud.xpBar.style.width = `${xpPercentage}%`;
+                hud.xpText.textContent = `${player.xp}/${player.xpToNextLevel}`;
+                hud.playerLevel.textContent = `Lvl. ${player.level} ${player.title}`;
+                hud.xpToNext.textContent = `${player.xpToNextLevel - player.xp} XP to next level`;
+                hud.goldDisplay.textContent = `Gold: ${player.gold}`;
+                renderAvatar();
+            }
+            
+            function renderAvatar() {
+                const level = state.player.level;
+                const avatarIndex = (level - 1) % playerAvatarUrls.length;
+                const avatarUrl = playerAvatarUrls[avatarIndex];
+
+                if (avatarUrl) {
+                    hud.playerAvatar.src = avatarUrl;
+                } else {
+                    hud.playerAvatar.src = `https://placehold.co/96x96/111827/facc15?text=Lvl%20${level}`;
+                }
+            }
+
+            function renderTasks() {
+                taskContainers.daily.innerHTML = '';
+                taskContainers.oneTime.innerHTML = '';
+
+                const dailyTasks = state.tasks.filter(t => t.type === 'daily');
+                const oneTimeTasks = state.tasks.filter(t => t.type === 'one-time');
+
+                if (dailyTasks.length === 0) {
+                    taskContainers.daily.innerHTML = `<p class="text-gray-400 text-center py-8">The hunt board is clear. Accept a new hunt!</p>`;
+                } else {
+                    dailyTasks.forEach(task => taskContainers.daily.appendChild(createTaskElement(task)));
+                }
+
+                if (oneTimeTasks.length === 0) {
+                    taskContainers.oneTime.innerHTML = `<p class="text-gray-400 text-center py-8">No legendary beasts to hunt. Find one!</p>`;
+                } else {
+                    oneTimeTasks.forEach(task => taskContainers.oneTime.appendChild(createTaskElement(task)));
+                }
+            }
+
+            function createTaskElement(task) {
+                const card = document.createElement('div');
+                card.className = `task-card p-4 rounded-lg shadow-md ${task.isCompleted ? 'completed' : ''} ${task.isOverdue ? 'overdue' : ''}`;
+                card.dataset.id = task.id;
+                card.style.cursor = 'pointer';
+
+                const goldValue = Math.floor(task.totalTime / 2);
+
+                let dueDateHtml = '';
+                if (task.dueDate) {
+                    const formattedDate = new Date(task.dueDate).toLocaleString([], {
+                        month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit'
+                    });
+                    dueDateHtml = `<div class="text-xs text-red-400 mt-1">Due: ${formattedDate}</div>`;
+                }
+                
+                const subTasksHtml = task.subTasks.map((sub, index) => {
+                    const icon = sub.isCompleted 
+                        ? `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24" fill="none" stroke="#4ade80" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>`
+                        : `<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z"/></svg>`;
+
+                    return `<li class="sub-task-item text-sm text-gray-400 flex items-center gap-2 ${sub.isCompleted ? 'completed' : ''}" data-task-id="${task.id}" data-subtask-index="${index}">
+                        ${icon}
+                        <span>${sub.name} (XP: ${sub.time})</span>
+                    </li>`;
+                }).join('');
+
+                card.innerHTML = `
+                    <div class="minimized-view flex items-center justify-between w-full">
+                        <div class="flex-1">
+                            <h4 class="font-bold text-lg text-white">${task.title}</h4>
+                            <p class="text-sm text-gray-300 font-bold">vs. ${task.monsterName}</p>
+                        </div>
+                        <div class="flex flex-col items-end">
+                            <div class="flex items-center gap-4">
+                                <div class="text-right text-xs text-gray-400">
+                                    <div class="font-bold text-blue-400">XP: ${Math.round(task.pendingXp)}/${Math.round(task.totalTime)} + ${COMPLETION_BONUS_XP}</div>
+                                </div>
+                                <div class="text-center">
+                                    <p class="font-bold text-lg text-yellow-400">${goldValue}</p>
+                                    <p class="text-xs text-yellow-600">Gold</p>
+                                </div>
+                                <button class="complete-btn ${task.isCompleted ? 'completed' : ''}" data-task-id="${task.id}">
+                                     <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                                </button>
+                            </div>
+                            ${dueDateHtml}
+                        </div>
+                    </div>
+                    <div class="expanded-view mt-4 pt-4 border-t border-gray-700 hidden">
+                        <div class="flex items-start gap-4">
+                            <div class="text-center w-32 flex-shrink-0">
+                                <div class="monster-avatar-container mx-auto">
+                                    <img src="${task.monsterImageUrl}" alt="${task.monsterName}">
+                                </div>
+                                <p class="text-sm text-gray-400 italic my-2 text-center">"${task.monsterFlavorText}"</p>
+                            </div>
+                            <div class="flex-1 w-full">
+                                <div class="sub-task-container">
+                                    <ul class="space-y-1">${subTasksHtml}</ul>
+                                </div>
+                                 <div class="flex justify-end mt-2">
+                                    <button class="delete-btn text-gray-400 hover:text-red-500" data-task-id="${task.id}">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>
+                                    </button>
+                                 </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+
+                const expandedView = card.querySelector('.expanded-view');
+
+                // Render card as expanded or collapsed based on the saved state
+                if (task.isExpanded) {
+                    expandedView.classList.remove('hidden');
+                }
+
+                // Event listener to toggle the expanded state
+                card.addEventListener('click', (e) => {
+                    // Ignore clicks on buttons or sub-tasks, which have their own handlers
+                    if (e.target.closest('button') || e.target.closest('.sub-task-item')) {
+                        return;
+                    }
+                    // Toggle the visual state
+                    expandedView.classList.toggle('hidden');
+                    // Update the state object
+                    task.isExpanded = !task.isExpanded;
+                    // Save the new state to localStorage
+                    saveState();
+                });
+                
+                card.querySelector('.complete-btn').addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    completeTask(task.id);
+                });
+
+                card.querySelector('.delete-btn').addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    openDeleteConfirmModal(task.id);
+                });
+
+                card.querySelectorAll('.sub-task-item').forEach(item => {
+                    item.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        const taskId = parseInt(e.currentTarget.dataset.taskId, 10);
+                        const subtaskIndex = parseInt(e.currentTarget.dataset.subtaskIndex, 10);
+                        toggleSubTask(taskId, subtaskIndex);
+                    });
+                });
+
+                return card;
+            }
+
+            function addTask(title, type, taskDetails, dueDate = null) {
+                const { subTasks, totalTime } = taskDetails;
+                const randomMonster = monsterList[Math.floor(Math.random() * monsterList.length)];
+                
+                const newTask = {
+                    id: state.nextTaskId++,
+                    title: title,
+                    type: type,
+                    isCompleted: false,
+                    createdAt: Date.now(), // Timestamp for grace period
+                    subTasks: subTasks.map(st => ({...st, isCompleted: false})),
+                    totalTime: totalTime,
+                    monsterName: randomMonster.name,
+                    monsterFlavorText: randomMonster.flavorText,
+                    monsterImageUrl: randomMonster.imageUrl,
+                    dueDate: dueDate,
+                    damageTaken: false,
+                    isOverdue: false,
+                    pendingXp: 0,
+                    isExpanded: false // Track expanded state
+                };
+
+                state.tasks.push(newTask);
+                saveState();
+                renderTasks();
+                switchPage('main');
+            }
+            
+            function toggleSubTask(taskId, subtaskIndex) {
+                const task = state.tasks.find(t => t.id === taskId);
+                if (task && !task.isCompleted) {
+                    const subTask = task.subTasks[subtaskIndex];
+                    subTask.isCompleted = !subTask.isCompleted;
+
+                    if (subTask.isCompleted) {
+                        task.pendingXp += subTask.time;
+                    } else {
+                        task.pendingXp -= subTask.time;
+                    }
+
+                    saveState();
+
+                    const allSubTasksCompleted = task.subTasks.every(st => st.isCompleted);
+                    if (allSubTasksCompleted) {
+                        completeTask(taskId);
+                    } else {
+                        renderTasks();
+                    }
+                }
+            }
+            
+            function triggerFanfare() {
+                // Arcane Burst Effect
+                const defaults = {
+                    spread: 360,
+                    ticks: 100,
+                    gravity: 0,
+                    decay: 0.94,
+                    startVelocity: 30,
+                    shapes: ['star'],
+                    colors: ['#facc15', '#ffda75', '#ffffff', '#ffef85']
+                };
+
+                confetti({
+                    ...defaults,
+                    particleCount: 80,
+                    scalar: 1.2,
+                    shapes: ['star']
+                });
+
+                confetti({
+                    ...defaults,
+                    particleCount: 20,
+                    scalar: 0.75,
+                    shapes: ['circle']
+                });
+            }
+
+            function completeTask(taskId) {
+                const task = state.tasks.find(t => t.id === taskId);
+                if (task && !task.isCompleted) {
+                    task.isCompleted = true;
+                    // Ensure all subtasks are marked complete
+                    task.subTasks.forEach(st => st.isCompleted = true);
+                    
+                    // Set pendingXp to totalTime to reflect all subtasks being completed
+                    task.pendingXp = task.totalTime; 
+
+                    triggerFanfare(); 
+                    const bonusXp = COMPLETION_BONUS_XP;
+                    // Award the FULL XP for the task + bonus
+                    awardXP(Math.round(task.totalTime + bonusXp)); 
+                    awardGold(Math.floor(task.totalTime / 2));
+                    
+                    saveState();
+                    renderTasks();
+                    renderHUD();
+                }
+            }
+
+            function awardGold(amount) {
+                state.player.gold += amount;
+            }
+            
+            function awardXP(amount) {
+                state.player.xp += amount;
+                if (state.player.xp >= state.player.xpToNextLevel) {
+                    levelUp();
+                }
+            }
+            
+            function levelUp() {
+                const { player } = state;
+                player.level++;
+                player.title = PLAYER_TITLES[player.level - 1] || "Master of the Hunt";
+                player.xp = player.xp - player.xpToNextLevel;
+                player.xpToNextLevel = Math.floor(player.xpToNextLevel * 1.5);
+                player.maxHp += 10;
+                player.hp = player.maxHp;
+                
+                // Grant a health potion every 3 levels
+                if (player.level % 3 === 0) {
+                    player.healthPotions++;
+                }
+                
+                const reward = rewards[(player.level - 2 + rewards.length) % rewards.length];
+                
+                const newTrophy = {
+                    name: reward.name,
+                    lore: reward.lore,
+                    imageUrl: reward.imageUrl
+                };
+                
+                player.trophies.push(newTrophy);
+                
+                showRewardModal(newTrophy);
+                saveState();
+            }
+            
+            function drainHp(amount) {
+                state.player.hp = Math.max(0, state.player.hp - amount);
+                renderHUD();
+                
+                // Trigger damage flash
+                damageOverlay.classList.add('flash');
+                damageOverlay.addEventListener('animationend', () => {
+                    damageOverlay.classList.remove('flash');
+                }, { once: true });
+
+                if (state.player.hp === 0) {
+                    console.log("Your HP has reached 0! Be sure to complete your hunts to stay healthy.");
+                }
+            }
+
+            function resetDay() {
+                // 1. Calculate HP damage from all incomplete tasks (both daily and legendary)
+                const incompleteTasks = state.tasks.filter(task => !task.isCompleted);
+                const damage = incompleteTasks.length * 5;
+                if (damage > 0) {
+                    drainHp(damage);
+                }
+
+                // 2. Reset all daily hunts to be incomplete for the new day
+                autoResetDailies();
+
+                // 3. Filter out completed legendary bounties
+                state.tasks = state.tasks.filter(task => {
+                    return task.type === 'daily' || !task.isCompleted;
+                });
+
+                // 4. Re-render the UI with the updated state
+                saveState();
+                renderTasks();
+                renderHUD();
+            }
+
+            function deleteTask() {
+                if (state.taskToDeleteId === null) return;
+
+                const taskToDelete = state.tasks.find(t => t.id === state.taskToDeleteId);
+
+                if (taskToDelete && !taskToDelete.isCompleted) {
+                    const timeElapsed = Date.now() - taskToDelete.createdAt;
+                    if (timeElapsed > DELETE_GRACE_PERIOD) {
+                        drainHp(5);
+                    }
+                }
+                
+                state.tasks = state.tasks.filter(t => t.id !== state.taskToDeleteId);
+                saveState();
+                renderTasks();
+                closeDeleteConfirmModal();
+            }
+
+            // --- MODAL & UI LOGIC ---
+            
+            function openDeleteConfirmModal(taskId) {
+                state.taskToDeleteId = taskId;
+                const taskToDelete = state.tasks.find(t => t.id === taskId);
+
+                if (taskToDelete && !taskToDelete.isCompleted) {
+                    const timeElapsed = Date.now() - taskToDelete.createdAt;
+                    if (timeElapsed < DELETE_GRACE_PERIOD) {
+                        deleteConfirmText.textContent = 'You can abandon this new hunt without penalty. Are you sure?';
+                    } else {
+                        deleteConfirmText.textContent = 'Abandoning this hunt will cost you 5 HP. This cannot be undone.';
+                    }
+                } else {
+                    deleteConfirmText.textContent = 'Are you sure you want to remove this completed hunt from your log?';
+                }
+
+                deleteConfirmModal.classList.remove('hidden');
+                deleteConfirmModal.classList.add('flex');
+            }
+
+            function closeDeleteConfirmModal() {
+                state.taskToDeleteId = null;
+                deleteConfirmModal.classList.add('hidden');
+                deleteConfirmModal.classList.remove('flex');
+            }
+            
+            function showRewardModal(reward) {
+                document.getElementById('level-up-message').textContent = `You've reached Level ${state.player.level}!`;
+                document.getElementById('reward-item').textContent = reward.name;
+                const imageContainer = document.getElementById('reward-image-container');
+                
+                if (reward.imageUrl) {
+                    imageContainer.innerHTML = `<img src="${reward.imageUrl}" alt="${reward.name}" class="w-full h-full object-contain">`;
+                } else {
+                    imageContainer.innerHTML = ''; // Clear on error
+                }
+                
+                rewardModal.classList.remove('hidden');
+                rewardModal.classList.add('flex');
+            }
+
+            function closeRewardModal() {
+                rewardModal.classList.add('hidden');
+                rewardModal.classList.remove('flex');
+                renderHUD();
+            }
+
+            function showDamageReportModal(damage) {
+                if (damage > 0) {
+                    damageReportText.textContent = `A new day begins. You took ${damage} damage from incomplete hunts.`;
+                } else {
+                    damageReportText.textContent = 'A new day begins. You took no damage from incomplete hunts.';
+                }
+                damageReportModal.classList.remove('hidden');
+                damageReportModal.classList.add('flex');
+            }
+
+            function closeDamageReportModal() {
+                damageReportModal.classList.add('hidden');
+                damageReportModal.classList.remove('flex');
+            }
+            
+            function showTrophyModal(trophy) {
+                trophyViewImage.innerHTML = `<img src="${trophy.imageUrl}" alt="${trophy.name}" class="w-full h-full object-contain">`;
+                trophyViewName.textContent = trophy.name;
+                trophyViewLore.textContent = trophy.lore;
+                trophyViewModal.classList.remove('hidden');
+                trophyViewModal.classList.add('flex');
+                trophyViewModal.querySelector('.modal-content').scrollTop = 0;
+            }
+
+            function closeTrophyModal() {
+                trophyViewModal.classList.add('hidden');
+                trophyViewModal.classList.remove('flex');
+            }
+
+            // --- PAGE LOGIC ---
+            function switchPage(page) {
+                state.currentPage = page;
+                mainPage.classList.add('hidden');
+                inventoryPage.classList.add('hidden');
+                addHuntPage.classList.add('hidden');
+                guidePage.classList.add('hidden');
+
+                if (page === 'main') {
+                    mainPage.classList.remove('hidden');
+                } else if (page === 'inventory') {
+                    inventoryPage.classList.remove('hidden');
+                    renderInventoryPage();
+                } else if (page === 'add-hunt') {
+                    addHuntPage.classList.remove('hidden');
+                    populateCategories();
+                } else if (page === 'guide') {
+                    guidePage.classList.remove('hidden');
+                }
+            }
+
+            function populateCategories() {
+                categorySelect.innerHTML = '<option>Select a category...</option>';
+                for (const category in structuredTasks) {
+                    const option = document.createElement('option');
+                    option.value = category;
+                    option.textContent = category;
+                    categorySelect.appendChild(option);
+                }
+                taskSelect.innerHTML = '<option>Select a category first...</option>';
+                taskSelect.disabled = true;
+                addTaskButtons.classList.add('hidden');
+            }
+
+            function populateTasks(category) {
+                taskSelect.innerHTML = '<option>Select a hunt...</option>';
+                taskSelect.disabled = false;
+                structuredTasks[category].forEach(task => {
+                    const option = document.createElement('option');
+                    option.value = task.title;
+                    option.textContent = task.title;
+                    taskSelect.appendChild(option);
+                });
+                addTaskButtons.classList.add('hidden');
+            }
+
+
+            function renderInventoryPage() {
+                const potionCost = getPotionCost();
+                inventoryGold.textContent = state.player.gold;
+                inventoryPotions.textContent = state.player.healthPotions;
+                buyPotionBtn.textContent = `Buy Potion (${potionCost} Gold)`;
+                buyPotionBtn.disabled = state.player.gold < potionCost;
+                
+                trophyGrid.innerHTML = '';
+                if (state.player.trophies.length === 0) {
+                    trophyGrid.innerHTML = '<p class="text-gray-400 col-span-full text-center">No trophies yet. Keep hunting!</p>';
+                } else {
+                    state.player.trophies.forEach(trophy => {
+                        const item = document.createElement('div');
+                        item.className = 'trophy-item';
+                        item.innerHTML = `
+                            <img src="${trophy.imageUrl}" alt="${trophy.name}">
+                            <p class="text-xs">${trophy.name}</p>
+                        `;
+                        item.addEventListener('click', () => showTrophyModal(trophy));
+                        trophyGrid.appendChild(item);
+                    });
+                }
+            }
+
+            function getPotionCost() {
+                const levelTier = Math.floor((state.player.level - 1) / 3);
+                return 200 + (levelTier * 20);
+            }
+
+            function buyPotion() {
+                const potionCost = getPotionCost();
+                if (state.player.gold >= potionCost) {
+                    state.player.gold -= potionCost;
+                    state.player.healthPotions++;
+                    saveState();
+                    renderInventoryPage();
+                }
+            }
+
+            // --- HP RESET & POTION LOGIC ---
+            function updateHpCountdown() {
+                const now = Date.now();
+                const remaining = state.player.hpResetTimestamp - now;
+
+                if (remaining <= 0) {
+                    state.player.hp = state.player.maxHp;
+                    state.player.hpResetTimestamp = now + 7 * 24 * 60 * 60 * 1000;
+                    saveState();
+                    renderHUD();
+                }
+
+                const days = Math.floor(remaining / (1000 * 60 * 60 * 24));
+                const hours = Math.floor((remaining % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+
+                hud.hpResetTimer.textContent = `Full HP in: ${days}d ${hours}h`;
+            }
+            
+             function updateDailyCountdown() {
+                const now = new Date();
+                const midnight = new Date();
+                midnight.setHours(24, 0, 0, 0); // Midnight of the next day
+                const remaining = midnight.getTime() - now.getTime();
+
+                const hours = Math.floor((remaining % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+                const minutes = Math.floor((remaining % (1000 * 60 * 60)) / (1000 * 60));
+                hud.dailyResetTimer.textContent = `Resets in: ${hours}h ${minutes}m`;
+            }
+
+            function autoResetDailies() {
+                state.tasks.forEach(task => {
+                    if (task.type === 'daily') {
+                        task.isCompleted = false;
+                        task.subTasks.forEach(st => st.isCompleted = false);
+                    }
+                });
+                saveState();
+                renderTasks();
+            }
+
+
+            function useHealthPotion() {
+                if (state.player.healthPotions > 0) {
+                    const healAmount = Math.floor(state.player.maxHp * 0.20);
+                    state.player.hp = Math.min(state.player.maxHp, state.player.hp + healAmount);
+                    state.player.healthPotions--;
+                    saveState();
+                    renderHUD();
+                }
+            }
+            
+            function checkOverdueTasks() {
+                const now = Date.now();
+                state.tasks.forEach(task => {
+                    if (task.type === 'one-time' && !task.isCompleted && task.dueDate && now > task.dueDate && !task.damageTaken) {
+                        drainHp(5);
+                        task.damageTaken = true;
+                        task.isOverdue = true;
+                        saveState();
+                        renderTasks();
+                    }
+                });
+            }
+
+            function showAllTrophies() {
+                state.player.trophies = [];
+                rewards.forEach(reward => {
+                    const newTrophy = {
+                        name: reward.name,
+                        lore: reward.lore,
+                        imageUrl: reward.imageUrl
+                    };
+                    state.player.trophies.push(newTrophy);
+                });
+                saveState();
+                switchPage('inventory');
+            }
+
+            // --- SAVE/LOAD/RESET ---
+            function saveState() {
+                localStorage.setItem('hauntQuestState', JSON.stringify(state));
+            }
+
+            function getTodayDateString() {
+                return new Date().toISOString().split('T')[0];
+            }
+
+            function getDefaultState() {
+                return {
+                    player: {
+                        level: 1, title: "Apprentice Hunter", hp: 100, maxHp: 100, xp: 0, xpToNextLevel: 100,
+                        healthPotions: 1, gold: 0, trophies: [],
+                        hpResetTimestamp: Date.now() + 7 * 24 * 60 * 60 * 1000,
+                    },
+                    tasks: [], nextTaskId: 0, currentPage: 'main',
+                    lastResetDate: getTodayDateString(),
+                };
+            }
+            
+            function fullReset() {
+                localStorage.removeItem('hauntQuestState');
+                state = getDefaultState();
+                saveState();
+                renderHUD();
+                renderTasks();
+
+                // Hide modal and show the main app
+                resetConfirmModal2.classList.add('hidden');
+                resetConfirmModal2.classList.remove('flex');
+                mainAppContainer.classList.remove('hidden');
+            }
+
+            function loadState() {
+                const savedState = localStorage.getItem('hauntQuestState');
+                if (savedState) {
+                    state = JSON.parse(savedState);
+                    // Ensure new properties exist
+                    if (!state.player.healthPotions) state.player.healthPotions = 1;
+                    if (!state.player.hpResetTimestamp) {
+                         state.player.hpResetTimestamp = Date.now() + 7 * 24 * 60 * 60 * 1000;
+                    }
+                    if (!state.player.gold) state.player.gold = 0;
+                    if (!state.player.trophies) state.player.trophies = [];
+                    if (!state.lastResetDate) state.lastResetDate = getTodayDateString();
+                    if (!state.player.title) state.player.title = PLAYER_TITLES[state.player.level - 1] || "Master of the Hunt";
+                    
+                    // Add isExpanded and createdAt to all tasks if it doesn't exist
+                    state.tasks.forEach(task => {
+                        if (task.isExpanded === undefined) {
+                            task.isExpanded = false;
+                        }
+                        if (task.createdAt === undefined) {
+                            task.createdAt = Date.now(); // Default to now for old tasks
+                        }
+                    });
+
+                } else {
+                    state = getDefaultState();
+                }
+                
+                mainAppContainer.classList.remove('hidden');
+
+                // Check for daily reset on load
+                const today = getTodayDateString();
+                if (savedState && state.lastResetDate !== today) {
+                    const incompleteTasks = state.tasks.filter(task => !task.isCompleted);
+                    const damage = incompleteTasks.length * 5;
+                    if (damage > 0) {
+                        drainHp(damage);
+                    }
+                    showDamageReportModal(damage);
+                    autoResetDailies();
+                    state.lastResetDate = today;
+                    saveState();
+                }
+            }
+
+
+            // --- EVENT LISTENERS ---
+            openAddHuntPageBtn.addEventListener('click', () => switchPage('add-hunt'));
+            
+            document.getElementById('close-reward-modal').addEventListener('click', closeRewardModal);
+            
+            confirmDeleteBtn.addEventListener('click', deleteTask);
+            cancelDeleteBtn.addEventListener('click', closeDeleteConfirmModal);
+            closeDamageReportBtn.addEventListener('click', closeDamageReportModal);
+            closeTrophyViewBtn.addEventListener('click', closeTrophyModal);
+
+            // Reset button flow
+            openResetModalBtn.addEventListener('click', () => {
+                resetConfirmModal1.classList.remove('hidden');
+                resetConfirmModal1.classList.add('flex');
+            });
+            cancelReset1Btn.addEventListener('click', () => {
+                resetConfirmModal1.classList.add('hidden');
+                resetConfirmModal1.classList.remove('flex');
+            });
+            confirmReset1Btn.addEventListener('click', () => {
+                resetConfirmModal1.classList.add('hidden');
+                resetConfirmModal1.classList.remove('flex');
+                resetConfirmModal2.classList.remove('hidden');
+                resetConfirmModal2.classList.add('flex');
+            });
+            cancelReset2Btn.addEventListener('click', () => {
+                resetConfirmModal2.classList.add('hidden');
+                resetConfirmModal2.classList.remove('flex');
+            });
+            confirmReset2Btn.addEventListener('click', fullReset);
+
+            
+            categorySelect.addEventListener('change', () => {
+                const selectedCategory = categorySelect.value;
+                if (selectedCategory && structuredTasks[selectedCategory]) {
+                    populateTasks(selectedCategory);
+                } else {
+                    taskSelect.innerHTML = '<option>Select a category first...</option>';
+                    taskSelect.disabled = true;
+                    addTaskButtons.classList.add('hidden');
+                }
+            });
+
+            taskSelect.addEventListener('change', () => {
+                if (taskSelect.value !== 'Select a hunt...') {
+                    addTaskButtons.classList.remove('hidden');
+                    addTaskButtons.classList.add('flex');
+                } else {
+                    addTaskButtons.classList.add('hidden');
+                }
+            });
+            
+            addDailyBtn.addEventListener('click', () => {
+                const category = categorySelect.value;
+                const taskTitle = taskSelect.value;
+                const taskDetails = structuredTasks[category].find(t => t.title === taskTitle);
+                if (taskDetails) {
+                    addTask(taskTitle, 'daily', taskDetails);
+                }
+            });
+
+            addOneTimeBtn.addEventListener('click', () => {
+                dueDateModal.classList.remove('hidden');
+                dueDateModal.classList.add('flex');
+            });
+
+            cancelDueDateBtn.addEventListener('click', () => {
+                dueDateModal.classList.add('hidden');
+                dueDateModal.classList.remove('flex');
+            });
+
+            setBountyBtn.addEventListener('click', () => {
+                const category = categorySelect.value;
+                const taskTitle = taskSelect.value;
+                const taskDetails = structuredTasks[category].find(t => t.title === taskTitle);
+                const date = dueDateInput.value;
+                const time = dueTimeInput.value;
+
+                if (taskDetails && date && time) {
+                    const dueDate = new Date(`${date}T${time}`).getTime();
+                    addTask(taskTitle, 'one-time', taskDetails, dueDate);
+                    dueDateModal.classList.add('hidden');
+                    dueDateModal.classList.remove('flex');
+                } else {
+                    alert("Please select a valid date and time.");
+                }
+            });
+            
+            resetDayBtn.addEventListener('click', resetDay);
+            inventoryBtn.addEventListener('click', () => switchPage('inventory'));
+            showAllTrophiesBtn.addEventListener('click', showAllTrophies);
+            guideBtn.addEventListener('click', () => switchPage('guide'));
+
+            // --- PAGE EVENT LISTENERS ---
+            backToMainFromInventoryBtn.addEventListener('click', () => switchPage('main'));
+            backToMainFromAddBtn.addEventListener('click', () => switchPage('main'));
+            backToMainFromGuideBtn.addEventListener('click', () => switchPage('main'));
+            buyPotionBtn.addEventListener('click', buyPotion);
+
+
+            // --- INITIALIZATION ---
+            loadState();
+            renderHUD();
+            renderTasks();
+            countdownInterval = setInterval(updateHpCountdown, 1000);
+            dailyResetInterval = setInterval(updateDailyCountdown, 1000);
+            overdueCheckInterval = setInterval(checkOverdueTasks, 60000); // Check every minute
+        });
+    </script>
+</body>
+</html>
